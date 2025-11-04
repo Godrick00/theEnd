@@ -1,0 +1,8 @@
+yolov8l-pose.pt
+player_limb_coordinates.csv
+video.mp4
+ffmpeg-release-amd64-static.tar.xz
+ffmpeg
+ffprobe
+ffmpeg-*-amd64-static/
+frames/
