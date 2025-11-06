@@ -2,11 +2,20 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 import cv2
-import random
 
 def animate_player_poses():
     df = pd.read_csv('player_limb_coordinates.csv')
     video_path = 'video.mp4'
+
+    # Identify the two players who appear in the most frames
+    player_counts = df['person_id'].value_counts()
+    if len(player_counts) < 2:
+        print("Warning: Less than two people detected in the video.")
+        main_players = player_counts.index.tolist()
+    else:
+        main_players = player_counts.index[:2].tolist()
+
+    print(f"Main players identified: {main_players}")
 
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
@@ -23,11 +32,10 @@ def animate_player_poses():
     ]
 
     colors = {}
-
-    def get_color(person_id):
-        if person_id not in colors:
-            colors[person_id] = (random.random(), random.random(), random.random())
-        return colors[person_id]
+    if len(main_players) > 0:
+        colors[main_players[0]] = 'red'
+    if len(main_players) > 1:
+        colors[main_players[1]] = 'green'
 
     if not os.path.exists('frames'):
         os.makedirs('frames')
@@ -44,14 +52,18 @@ def animate_player_poses():
 
         frame_data = df[df['frame'] == frame_number]
 
-        for person_id in frame_data['person_id'].unique():
+        person_ids_in_frame = frame_data['person_id'].unique()
+
+        for person_id in [pid for pid in person_ids_in_frame if pid in main_players]:
             person_data = frame_data[frame_data['person_id'] == person_id]
 
             keypoints = {}
             for _, row in person_data.iterrows():
                 keypoints[row['keypoint_id']] = (row['x'], row['y'])
 
-            color = get_color(person_id)
+            color = colors.get(person_id)
+            if color is None:
+                continue # Skip people who are not the main players
 
             for p1, p2 in connections:
                 if p1 in keypoints and p2 in keypoints:
@@ -59,7 +71,6 @@ def animate_player_poses():
 
             for keypoint_id, (x, y) in keypoints.items():
                 ax.plot(x, y, 'o', color=color, markersize=5)
-                ax.text(x, y, f'{int(person_id)}:{int(keypoint_id)}', fontsize=8)
 
         ax.set_xlabel('X')
         ax.set_ylabel('Y')
@@ -69,9 +80,10 @@ def animate_player_poses():
         ax.grid(True)
 
         legend_handles = [plt.Line2D([0], [0], marker='o', color='w', label=f'Person {pid}',
-                                     markerfacecolor=get_color(pid), markersize=10)
-                          for pid in sorted(frame_data['person_id'].unique())]
-        ax.legend(handles=legend_handles)
+                                     markerfacecolor=colors.get(pid), markersize=10)
+                          for pid in sorted([pid for pid in person_ids_in_frame if pid in main_players])]
+        if legend_handles:
+            ax.legend(handles=legend_handles)
 
         plt.savefig(f'frames/frame_{frame_number:04d}.png')
         plt.close(fig)
