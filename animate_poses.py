@@ -5,7 +5,7 @@ import cv2
 
 def animate_player_poses():
     df = pd.read_csv('player_limb_coordinates.csv')
-    video_path = 'video.mp4'
+    video_path = 'video_slowed.mp4'
 
     # Identify the two players who appear in the most frames
     player_counts = df['person_id'].value_counts()

@@ -3,9 +3,11 @@ from ultralytics import YOLO
 import pandas as pd
 import yt_dlp
 import os
+import subprocess
 
 def get_player_poses():
     video_path = 'video.mp4'
+    slowed_video_path = 'video_slowed.mp4'
     youtube_url = 'https://youtu.be/0mYPTfT0Thk?si=unqV1rHSVRMDvDNb'
 
     if not os.path.exists(video_path):
@@ -18,10 +20,30 @@ def get_player_poses():
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.download([youtube_url])
 
-    cap = cv2.VideoCapture(video_path)
+    if not os.path.exists(slowed_video_path):
+        print("Slowing down video...")
+        ffmpeg_path = './ffmpeg'
+        if not os.path.exists(ffmpeg_path):
+            print("Error: ffmpeg executable not found in the current directory.")
+            return
+
+        command = [
+            ffmpeg_path,
+            '-i', video_path,
+            '-vf', 'setpts=2.0*PTS',
+            slowed_video_path
+        ]
+        try:
+            subprocess.run(command, check=True)
+            print("Video slowed down successfully.")
+        except subprocess.CalledProcessError as e:
+            print(f"Error slowing down video: {e}")
+            return
+
+    cap = cv2.VideoCapture(slowed_video_path)
 
     if not cap.isOpened():
-        print(f"Error: Could not open video file {video_path}")
+        print(f"Error: Could not open video file {slowed_video_path}")
         return
 
     model = YOLO('yolov8l-pose.pt')
